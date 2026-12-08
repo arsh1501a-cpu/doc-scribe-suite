@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: ${{ hashFiles('**/*.py', 'pyproject.toml', 'requirements.txt', '**/*.ipynb') != '' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run Python lint, typecheck, notebook AST check, and tests
+        if: ${{ hashFiles('**/*.py', 'pyproject.toml', 'requirements.txt', '**/*.ipynb') != '' }}
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          if [ -s requirements.txt ]; then pip install -r requirements.txt; fi
+          if [ -f pyproject.toml ]; then pip install -e . --no-deps; fi
+          pip install pytest ruff mypy
+          ruff check .
+          mypy --ignore-missing-imports .
+          python - <<'PY'
+          import ast, json, pathlib
+          for nb in sorted(pathlib.Path(".").rglob("*.ipynb")):
+              data = json.loads(nb.read_text(encoding="utf-8"))
+              assert int(data.get("nbformat", 0)) >= 4, f"{nb}: invalid nbformat"
+              cells = data.get("cells", [])
+              assert cells, f"{nb}: empty notebook"
+              for idx, cell in enumerate(cells):
+                  src = "".join(cell.get("source", []))
+                  assert src.strip(), f"{nb}: cell {idx} is empty"
+                  if cell.get("cell_type") == "code":
+                      code = "\n".join(
+                          line for line in src.splitlines()
+                          if not line.lstrip().startswith(("!", "%"))
+                      )
+                      ast.parse(code, filename=f"{nb}#cell{idx}")
+          print("Notebook AST validation passed.")
+          PY
+          if find . -maxdepth 4 -type f \( -name 'test_*.py' -o -name '*_test.py' \) | grep -q .; then
+            python -m pytest -q
+          fi
+
+      - name: Set up Node.js
+        if: ${{ hashFiles('package.json') != '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run TypeScript, ESLint, syntax checks, and Node tests
+        if: ${{ hashFiles('package.json') != '' }}
+        shell: bash
+        run: |
+          npm install -g typescript eslint
+          if command -v cygpath >/dev/null 2>&1; then
+            export PATH="$(cygpath -u "$(npm prefix -g)"):$PATH"
+          else
+            export PATH="$(npm prefix -g)/bin:$PATH"
+          fi
+          if [ -f tsconfig.json ]; then tsc --noEmit; fi
+          if [ -f eslint.config.mjs ] || [ -f eslint.config.js ]; then eslint .; fi
+          while IFS= read -r -d '' jsfile; do
+            node --check "$jsfile"
+          done < <(find . -path ./node_modules -prune -o -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' \) -print0)
+          npm test
+
+      - name: Playwright Responsive UI Smoke (1280x800 & 390x844)
+        if: ${{ runner.os == 'Linux' && hashFiles('web/index.html') != '' }}
+        shell: bash
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+          python scripts/live_ui_smoke.py
+
+      - name: Verify required OSS docs and hygiene
+        shell: bash
+        run: |
+          test -s README.md && test -s LICENSE && test -f .gitignore
+
+  release:
+    name: Publish Cross-Platform Release Assets
+    needs: verify
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Build release artifacts
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip build
+          mkdir -p dist_release
+          if [ -f pyproject.toml ]; then
+            python -m build --outdir dist_release
+          fi
+          if [ -d src/docscribe_suite ]; then
+            python -m zipapp src -p "/usr/bin/env python3" -m "docscribe_suite.cli:main" -o dist_release/docscribe-cli.pyz
+          fi
+          tar --exclude='__pycache__' --exclude='*.pyc' -czf dist_release/docscribe-suite-portable.tar.gz README.md LICENSE requirements.txt pyproject.toml src web cloud
+          python - <<'PY'
+          import pathlib, zipfile
+          out = pathlib.Path("dist_release/docscribe-suite-portable.zip")
+          with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+              for root_item in ("README.md", "LICENSE", "requirements.txt", "pyproject.toml"):
+                  p = pathlib.Path(root_item)
+                  if p.is_file():
+                      zf.write(p, p.as_posix())
+              for folder in ("src", "web", "cloud"):
+                  fp = pathlib.Path(folder)
+                  if fp.is_dir():
+                      for f in sorted(fp.rglob("*")):
+                          if f.is_file() and "__pycache__" not in f.parts:
+                              zf.write(f, f.as_posix())
+          PY
+          (cd dist_release && sha256sum * > SHA256SUMS.txt)
+
+      - name: Upload release assets idempotently
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          (gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1 || gh release create "${GITHUB_REF_NAME}" --title "doc-scribe-suite ${GITHUB_REF_NAME}" --generate-notes || true)
+          gh release upload "${GITHUB_REF_NAME}" dist_release/* --clobber

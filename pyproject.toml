@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=65.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "docscribe-suite"
+version = "0.1.0"
+description = "DocScribe Suite — Multi-Format Document, PDF, Markdown & Spreadsheet Workbench"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+  "pypdf>=7.3.1",
+  "openpyxl>=3.1.5",
+  "markdown-it-py>=4.3.0",
+  "pillow>=13.0.0",
+  "defusedxml>=0.7.1",
+]
+
+[project.scripts]
+docscribe = "docscribe_suite.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "cloud", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "S", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+ignore_missing_imports = true
+exclude = ["^tests/fixtures/"]

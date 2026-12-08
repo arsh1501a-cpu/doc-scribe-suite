@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocScribe Suite — Document, PDF &amp; Table Workbench</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <svg class="brand-icon" viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+          <rect x="2" y="2" width="32" height="32" rx="8" fill="#2563EB"></rect>
+          <path d="M11 10h10l5 5v11a2 2 0 0 1-2 2H11a2 2 0 0 1-2-2V12a2 2 0 0 1 2-2z" fill="#FFFFFF" fill-opacity="0.96"></path>
+          <path d="M21 10v5h5" fill="#DBEAFE"></path>
+          <path d="M13 18h10M13 22h7" stroke="#2563EB" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+        <div class="brand-text">
+          <h1 class="brand-title">DocScribe Suite</h1>
+          <p class="brand-subtitle">Local-First Document, PDF &amp; Table Workbench</p>
+        </div>
+      </div>
+
+      <nav class="tab-bar" role="tablist" aria-label="Workbench Modules">
+        <button
+          type="button"
+          id="tab-convert"
+          class="tab-btn is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-convert"
+          tabindex="0"
+          data-view-target="convert"
+        >Convert</button>
+        <button
+          type="button"
+          id="tab-pdf"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-pdf"
+          tabindex="-1"
+          data-view-target="pdf"
+        >PDF Tools</button>
+        <button
+          type="button"
+          id="tab-redact"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-redact"
+          tabindex="-1"
+          data-view-target="redact"
+        >Redact &amp; Scrub</button>
+        <button
+          type="button"
+          id="tab-cloud"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-cloud"
+          tabindex="-1"
+          data-view-target="cloud"
+        >Batch &amp; Cloud</button>
+      </nav>
+
+      <div class="header-chips">
+        <span id="mode-status-chip" class="status-chip status-chip--verified">Offline Engine Ready</span>
+        <span id="budget-status-chip" class="status-chip status-chip--neutral">768 MB CPU Safe</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="workbench-main">
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite">
+      Offline client engine active. Convert Markdown, HTML, CSV, and SQLite schemas locally with zero uploads.
+    </div>
+
+    <section
+      id="panel-convert"
+      class="view-panel"
+      role="tabpanel"
+      aria-labelledby="tab-convert"
+      data-view-panel="convert"
+    >
+      <div class="card toolbar-card">
+        <div class="toolbar-row">
+          <div class="field-group">
+            <label for="convert-source-format">Source</label>
+            <select id="convert-source-format" class="control-input">
+              <option value="markdown" selected>Markdown (.md)</option>
+              <option value="html">HTML (.html)</option>
+              <option value="csv">CSV (.csv)</option>
+            </select>
+          </div>
+
+          <button type="button" id="btn-swap-formats" class="btn btn-ghost" title="Swap source and target formats">Swap</button>
+
+          <div class="field-group">
+            <label for="convert-target-format">Target</label>
+            <select id="convert-target-format" class="control-input">
+              <option value="html" selected>Safe HTML</option>
+              <option value="markdown">Markdown</option>
+              <option value="csv">CSV</option>
+              <option value="sqlite">SQLite Schema Preview</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="convert-delimiter">CSV Delimiter</label>
+            <select id="convert-delimiter" class="control-input">
+              <option value="," selected>Comma (,)</option>
+              <option value=";">Semicolon (;)</option>
+              <option value="&#9;">Tab (\t)</option>
+              <option value="|">Pipe (|)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="convert-table-name">SQLite Table</label>
+            <input
+              id="convert-table-name"
+              type="text"
+              class="control-input"
+              value="documents"
+              placeholder="documents"
+              maxlength="64"
+            >
+          </div>
+
+          <div class="toolbar-actions">
+            <label for="convert-file-input" class="btn btn-secondary">Load File</label>
+            <input
+              id="convert-file-input"
+              type="file"
+              class="sr-only"
+              accept=".md,.markdown,.html,.htm,.csv,.tsv,.txt,.xlsx,.sqlite,.db"
+            >
+            <button type="button" id="btn-run-convert" class="btn btn-primary">Convert</button>
+          </div>
+        </div>
+
+        <div class="sample-row">
+          <span class="sample-label">Samples:</span>
+          <button type="button" id="btn-sample-md" class="btn btn-chip">Contract Markdown</button>
+          <button type="button" id="btn-sample-csv" class="btn btn-chip">Inventory CSV</button>
+          <button type="button" id="btn-sample-html" class="btn btn-chip">Report HTML</button>
+          <button type="button" id="btn-clear-convert" class="btn btn-chip">Clear</button>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <article class="card pane-card">
+          <div class="pane-header">
+            <h2 class="pane-title">Source Document</h2>
+            <span id="input-meta-badge" class="meta-badge">0 chars</span>
+          </div>
+          <textarea
+            id="convert-input"
+            class="code-editor"
+            rows="16"
+            spellcheck="false"
+            aria-label="Source Document Content"
+          ></textarea>
+        </article>
+
+        <article class="card pane-card">
+          <div class="pane-header">
+            <div class="segmented-control" role="group" aria-label="Output View Mode">
+              <button
+                type="button"
+                id="out-mode-preview"
+                class="seg-btn is-active"
+                data-output-mode="preview"
+                aria-pressed="true"
+              >Formatted Preview</button>
+              <button
+                type="button"
+                id="out-mode-table"
+                class="seg-btn"
+                data-output-mode="table"
+                aria-pressed="false"
+              >Structured Table</button>
+              <button
+                type="button"
+                id="out-mode-telemetry"
+                class="seg-btn"
+                data-output-mode="telemetry"
+                aria-pressed="false"
+              >JSON Telemetry</button>
+            </div>
+            <div class="pane-actions">
+              <button type="button" id="btn-copy-output" class="btn btn-secondary btn-sm">Copy</button>
+              <button type="button" id="btn-download-output" class="btn btn-secondary btn-sm">Download</button>
+            </div>
+          </div>
+
+          <div id="output-view-preview" class="output-surface" data-output-panel="preview">
+            <div id="rendered-preview" class="rendered-preview"></div>
+            <details class="raw-output-details" open>
+              <summary>Raw Converted Text</summary>
+              <pre id="raw-output-code" class="code-block"></pre>
+            </details>
+          </div>
+
+          <div id="output-view-table" class="output-surface" data-output-panel="table" hidden>
+            <div id="table-preview-container" class="table-scroll"></div>
+          </div>
+
+          <div id="output-view-telemetry" class="output-surface" data-output-panel="telemetry" hidden>
+            <div id="telemetry-cards" class="kpi-grid"></div>
+            <pre id="telemetry-json" class="code-block"></pre>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section
+      id="panel-pdf"
+      class="view-panel"
+      role="tabpanel"
+      aria-labelledby="tab-pdf"
+      data-view-panel="pdf"
+      hidden
+    >
+      <div class="panel-intro card">
+        <div>
+          <h2 class="section-title">Deterministic PDF Structure &amp; Table Pipeline</h2>
+          <p class="section-desc">
+            Inspect PDF metadata, merge ranges, split pages, or extract coordinate-clustered tables.
+            In static mode, file selection builds verified CLI commands locally; in live mode (<code>docscribe serve</code>), operations execute via <code>/api/pdf/*</code>.
+          </p>
+        </div>
+        <span id="pdf-mode-badge" class="status-chip status-chip--neutral">Client CLI Builder</span>
+      </div>
+
+      <div class="cards-grid-2">
+        <article class="card tool-card">
+          <div class="card-head">
+            <h3>1. Inspect PDF Metadata &amp; XMP</h3>
+            <span class="meta-badge">pypdf inspect</span>
+          </div>
+          <div class="field-stack">
+            <label for="pdf-inspect-file">Select PDF file (max 64 MB)</label>
+            <input id="pdf-inspect-file" type="file" class="control-input" accept=".pdf">
+          </div>
+          <div class="card-actions">
+            <button type="button" id="btn-pdf-inspect" class="btn btn-primary">Inspect PDF</button>
+          </div>
+          <pre id="pdf-inspect-cli" class="code-block cli-block"></pre>
+          <div id="pdf-inspect-result" class="result-box">Select a PDF to inspect metadata, boxes, annotations, and page count.</div>
+        </article>
+
+        <article class="card tool-card">
+          <div class="card-head">
+            <h3>2. Merge Multiple PDFs</h3>
+            <span class="meta-badge">deterministic merge</span>
+          </div>
+          <div class="field-stack">
+            <label for="pdf-merge-files">Select 2+ PDF files</label>
+            <input id="pdf-merge-files" type="file" class="control-input" accept=".pdf" multiple>
+            <label for="pdf-merge-ranges">Optional Page Range (e.g. 1-3,5)</label>
+            <input id="pdf-merge-ranges" type="text" class="control-input" placeholder="all or 1-3,5">
+          </div>
+          <div class="card-actions">
+            <button type="button" id="btn-pdf-merge" class="btn btn-primary">Merge PDFs</button>
+          </div>
+          <pre id="pdf-merge-cli" class="code-block cli-block"></pre>
+          <div id="pdf-merge-result" class="result-box">Select two or more PDFs to generate a merge plan or combined output.</div>
+        </article>
+
+        <article class="card tool-card">
+          <div class="card-head">
+            <h3>3. Split by Range or Chunk</h3>
+            <span class="meta-badge">page slicer</span>
+          </div>
+          <div class="field-stack">
+            <label for="pdf-split-file">Select PDF file</label>
+            <input id="pdf-split-file" type="file" class="control-input" accept=".pdf">
+            <div class="inline-fields">
+              <div class="field-group">
+                <label for="pdf-split-mode">Split Mode</label>
+                <select id="pdf-split-mode" class="control-input">
+                  <option value="ranges" selected>Page Ranges</option>
+                  <option value="per-page">Every Page</option>
+                  <option value="chunks">Fixed Page Chunks</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label for="pdf-split-spec">Pages / Chunk Size</label>
+                <input id="pdf-split-spec" type="text" class="control-input" value="1-2,3-4">
+              </div>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="btn-pdf-split" class="btn btn-primary">Split PDF</button>
+          </div>
+          <pre id="pdf-split-cli" class="code-block cli-block"></pre>
+          <div id="pdf-split-result" class="result-box">Configure page ranges or chunk size to split deterministically.</div>
+        </article>
+
+        <article class="card tool-card">
+          <div class="card-head">
+            <h3>4. Extract Coordinate Tables</h3>
+            <span class="meta-badge">visitor_text cluster</span>
+          </div>
+          <div class="field-stack">
+            <label for="pdf-tables-file">Select PDF file</label>
+            <input id="pdf-tables-file" type="file" class="control-input" accept=".pdf">
+            <label for="pdf-tables-format">Export Format</label>
+            <select id="pdf-tables-format" class="control-input">
+              <option value="csv" selected>CSV (.csv)</option>
+              <option value="markdown">Markdown Table (.md)</option>
+              <option value="html">HTML Table (.html)</option>
+              <option value="xlsx">Excel Workbook (.xlsx)</option>
+              <option value="sqlite">SQLite Database (.sqlite)</option>
+            </select>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="btn-pdf-tables" class="btn btn-primary">Extract Tables</button>
+          </div>
+          <pre id="pdf-tables-cli" class="code-block cli-block"></pre>
+          <div id="pdf-tables-result" class="result-box">Coordinate-aware extractor groups PDF glyphs into clean tabular datasets.</div>
+        </article>
+      </div>
+    </section>
+
+    <section
+      id="panel-redact"
+      class="view-panel"
+      role="tabpanel"
+      aria-labelledby="tab-redact"
+      data-view-panel="redact"
+      hidden
+    >
+      <div class="panel-intro card">
+        <div>
+          <h2 class="section-title">Fail-Closed PDF Redaction &amp; Metadata Scrubber</h2>
+          <p class="section-desc">
+            Excise sensitive text from PDF content streams and Form XObjects, strip annotations/XMP/Info, and verify zero residual matches on reload.
+          </p>
+        </div>
+        <span class="status-chip status-chip--alert">Fail-Closed Verification</span>
+      </div>
+
+      <div class="cards-grid-2">
+        <article class="card tool-card card--alert-border">
+          <div class="card-head">
+            <h3>Irreversible PDF Stream Redaction</h3>
+            <span class="status-chip status-chip--alert">Zero Residual Policy</span>
+          </div>
+          <div class="field-stack">
+            <label for="redact-pdf-file">Target PDF File</label>
+            <input id="redact-pdf-file" type="file" class="control-input" accept=".pdf">
+            <label for="redact-terms">Literal Terms (comma-separated)</label>
+            <input
+              id="redact-terms"
+              type="text"
+              class="control-input"
+              value="CONFIDENTIAL, Acme Holdings, Jane Doe"
+            >
+            <label for="redact-pattern">Optional Regex Pattern</label>
+            <input
+              id="redact-pattern"
+              type="text"
+              class="control-input"
+              value="\b\d{3}-\d{2}-\d{4}\b"
+            >
+          </div>
+
+          <div class="field-stack">
+            <label for="redact-preview-input">Client Redaction Rule Dry-Run Text</label>
+            <textarea id="redact-preview-input" class="code-editor editor-compact" rows="4" spellcheck="false">Agreement between Acme Holdings and Jane Doe (ID: 123-45-6789). Status: CONFIDENTIAL.</textarea>
+          </div>
+
+          <div class="card-actions">
+            <button type="button" id="btn-redact-dryrun" class="btn btn-secondary">Test Rule Dry-Run</button>
+            <button type="button" id="btn-pdf-redact" class="btn btn-danger">Run Verified Redact</button>
+          </div>
+
+          <div id="redact-preview-output" class="result-box">Dry-run redaction status will appear here.</div>
+          <pre id="redact-cli" class="code-block cli-block"></pre>
+          <div id="redact-pdf-result" class="result-box">Select a PDF and configure literal terms or regex patterns.</div>
+        </article>
+
+        <article class="card tool-card">
+          <div class="card-head">
+            <h3>PDF &amp; Image Metadata Scrubber</h3>
+            <span class="status-chip status-chip--verified">EXIF / XMP Strip</span>
+          </div>
+          <div class="field-stack">
+            <label for="scrub-file">Target PDF or Image (.pdf, .png, .jpg, .webp, .tiff)</label>
+            <input
+              id="scrub-file"
+              type="file"
+              class="control-input"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.tiff"
+            >
+          </div>
+
+          <ul class="checklist">
+            <li>PDF: strips <code>/Info</code>, root/page XMP <code>/Metadata</code>, <code>/PieceInfo</code>, <code>/Annots</code>, and incremental revisions.</li>
+            <li>Images: runs <code>exif_transpose()</code> before rebuilding clean pixel buffers without EXIF, IPTC, XMP, or PNG text chunks.</li>
+            <li>Verification: reloads output bytes and confirms zero residual metadata dictionaries or tags remain.</li>
+          </ul>
+
+          <div class="card-actions">
+            <button type="button" id="btn-scrub-run" class="btn btn-primary">Scrub Metadata</button>
+          </div>
+
+          <pre id="scrub-cli" class="code-block cli-block"></pre>
+          <div id="scrub-result" class="result-box">Select a PDF or image to inspect metadata scrub pipeline and CLI command.</div>
+        </article>
+      </div>
+    </section>
+
+    <section
+      id="panel-cloud"
+      class="view-panel"
+      role="tabpanel"
+      aria-labelledby="tab-cloud"
+      data-view-panel="cloud"
+      hidden
+    >
+      <div class="panel-intro card">
+        <div>
+          <h2 class="section-title">Batch Directory Pipeline &amp; Cloud OCR Companions</h2>
+          <p class="section-desc">
+            Build deterministic local batch conversion commands within the 768 MB CPU envelope or offload heavy scanned PDF OCR to Colab, Kaggle, or Gradio companions.
+          </p>
+        </div>
+        <span class="status-chip status-chip--verified">CPU + Cloud Hybrid</span>
+      </div>
+
+      <div class="cards-grid-2">
+        <article class="card tool-card">
+          <div class="card-head">
+            <h3>Local Batch Directory Builder</h3>
+            <span class="meta-badge">docscribe batch</span>
+          </div>
+          <div class="field-stack">
+            <label for="batch-input-dir">Input Directory</label>
+            <input id="batch-input-dir" type="text" class="control-input" value="./docs">
+            <label for="batch-output-dir">Output Directory</label>
+            <input id="batch-output-dir" type="text" class="control-input" value="./out">
+            <div class="inline-fields">
+              <div class="field-group">
+                <label for="batch-glob">File Pattern</label>
+                <input id="batch-glob" type="text" class="control-input" value="*.md">
+              </div>
+              <div class="field-group">
+                <label for="batch-target-format">Target Format</label>
+                <select id="batch-target-format" class="control-input">
+                  <option value="html" selected>HTML</option>
+                  <option value="markdown">Markdown</option>
+                  <option value="csv">CSV</option>
+                  <option value="xlsx">XLSX</option>
+                  <option value="sqlite">SQLite</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="btn-copy-batch-cli" class="btn btn-secondary">Copy Batch Command</button>
+          </div>
+          <pre id="batch-cli" class="code-block cli-block"></pre>
+
+          <div class="table-scroll">
+            <table class="docscribe-table">
+              <thead>
+                <tr>
+                  <th>Workload Tier</th>
+                  <th>Hard Guard Cap</th>
+                  <th>Safety Control</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>PDF / HTML / Markdown</td>
+                  <td>&lt;= 64 MB</td>
+                  <td>In-memory bounds + stream validation</td>
+                </tr>
+                <tr>
+                  <td>XLSX Spreadsheet</td>
+                  <td>&lt;= 128 MB unzip</td>
+                  <td>Read/write streaming + ZIP bomb cap</td>
+                </tr>
+                <tr>
+                  <td>CSV / SQLite</td>
+                  <td>&lt;= 256 MB</td>
+                  <td>Row streaming + <code>trusted_schema = OFF</code></td>
+                </tr>
+                <tr>
+                  <td>HTTP Upload</td>
+                  <td>&lt;= 32 MB</td>
+                  <td>Localhost <code>127.0.0.1</code> only</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card tool-card">
+          <div class="card-head">
+            <h3>Optional Cloud OCR Companions</h3>
+            <span class="meta-badge">cloud/</span>
+          </div>
+          <p class="card-copy">
+            Scanned PDFs requiring Tesseract OCR can be processed in free-tier notebooks or an isolated local Gradio UI without bloating local CPU dependencies.
+          </p>
+          <ul class="checklist">
+            <li><code>cloud/colab_kaggle_runner.ipynb</code> — Batch OCR with <code>pytesseract</code> &amp; <code>pdf2image</code> exporting to Markdown, CSV, and SQLite.</li>
+            <li><code>cloud/gradio_app.py</code> — Optional Hugging Face ZeroGPU Gradio interface bound strictly to <code>127.0.0.1</code> (<code>share=False</code>).</li>
+            <li><code>cloud/requirements-cloud.txt</code> — Isolated cloud runtime pins (<code>gradio</code>, <code>pytesseract</code>, <code>pdf2image</code>).</li>
+          </ul>
+
+          <div class="field-stack">
+            <label for="cloud-companion-select">Companion Launch Command</label>
+            <select id="cloud-companion-select" class="control-input">
+              <option value="gradio" selected>Launch Local/ZeroGPU Gradio Companion</option>
+              <option value="serve">Start DocScribe Live Workbench Server</option>
+              <option value="notebook">Install Cloud OCR Dependencies</option>
+            </select>
+          </div>
+          <div class="card-actions">
+            <button type="button" id="btn-copy-cloud-cli" class="btn btn-secondary">Copy Launch Command</button>
+          </div>
+          <pre id="cloud-cli" class="code-block cli-block"></pre>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <p>
+      DocScribe Suite — Local-first document, PDF, spreadsheet &amp; metadata toolkit.
+      Software is provided AS IS and can make mistakes. Verify deterministic outputs before production use.
+    </p>
+  </footer>
+</body>
+</html>

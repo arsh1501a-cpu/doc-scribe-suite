@@ -1,0 +1,13 @@
+{
+  "name": "doc-scribe-suite",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "DocScribe Suite — Multi-Format Document, PDF, Markdown & Spreadsheet Workbench",
+  "scripts": {
+    "build:ui": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --test tests/node/engine.test.mjs tests/node/workbench.test.mjs"
+  }
+}
